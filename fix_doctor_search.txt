@@ -1,0 +1,16 @@
+The file needs one more closing </div> tag before </Layout>
+
+Current structure:
+            )}
+          </div>  <!-- closes ternary result -->
+        </div>    <!-- closes flex gap-6 -->
+      </div>      <!-- closes container -->
+    </Layout>
+
+Should be:
+            )}
+          </div>  <!-- closes ternary result -->
+        </div>    <!-- closes flex gap-6 -->
+      </div>      <!-- closes container -->
+      </div>      <!-- closes min-h-screen bg-gradient -->
+    </Layout>

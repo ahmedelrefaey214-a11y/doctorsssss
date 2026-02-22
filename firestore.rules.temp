@@ -1,0 +1,177 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    function isDoctor() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor';
+    }
+    
+    function isPatient() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'patient';
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // Doctors collection - TEMPORARY: Allow all authenticated users to update
+    match /doctors/{doctorId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated(); // Simplified for testing
+      allow delete: if isAdmin();
+    }
+    
+    // Bookings collection
+    match /bookings/{bookingId} {
+      allow read: if true;
+      allow create: if true;
+      allow update: if true;
+      allow delete: if isAdmin();
+    }
+    
+    // Appointments collection
+    match /appointments/{appointmentId} {
+      allow read: if isAuthenticated() && (resource.data.patientId == request.auth.uid || resource.data.doctorId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (resource.data.patientId == request.auth.uid || resource.data.doctorId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+    
+    // Patients collection
+    match /patients/{patientId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+    
+    // Chats collection
+    match /chats/{chatId} {
+      allow read, write: if isAdmin();
+      allow read: if isAuthenticated() && (resource.data.doctorId == request.auth.uid || resource.data.patientId == request.auth.uid);
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (resource.data.doctorId == request.auth.uid || resource.data.patientId == request.auth.uid);
+      
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && (
+          get(/databases/$(database)/documents/chats/$(chatId)).data.doctorId == request.auth.uid ||
+          get(/databases/$(database)/documents/chats/$(chatId)).data.patientId == request.auth.uid ||
+          isAdmin()
+        );
+        allow write: if isAuthenticated() && (
+          get(/databases/$(database)/documents/chats/$(chatId)).data.doctorId == request.auth.uid ||
+          get(/databases/$(database)/documents/chats/$(chatId)).data.patientId == request.auth.uid
+        );
+        allow delete: if isAdmin();
+      }
+    }
+    
+    // Suspensions collection
+    match /suspensions/{suspensionId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // Admin Activity Logs
+    match /adminActivityLogs/{logId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // Doctor Requests
+    match /doctorRequests/{requestId} {
+      allow read: if isAdmin();
+      allow create: if true;
+      allow update, delete: if isAdmin();
+    }
+    
+    // Subscription Plans
+    match /subscriptionPlans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /subscriptionPlansNew/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // Subscription Requests
+    match /subscriptionRequests/{requestId} {
+      allow read: if isAuthenticated() && (resource.data.doctorId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+    
+    match /subscriptionRequestsNew/{requestId} {
+      allow read: if isAuthenticated() && (resource.data.doctorId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+    
+    // Specializations
+    match /specializations/{specializationId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    
+    // Articles
+    match /articles/{articleId} {
+      allow read: if true;
+      allow update: if true;
+      allow create, delete: if isAdmin();
+    }
+    
+    // Featured Doctors
+    match /featuredDoctors/{doctorId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // Platform Settings
+    match /platformSettings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // Settings
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // Reviews/Ratings
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+    
+    // Notifications
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // Default deny all other collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

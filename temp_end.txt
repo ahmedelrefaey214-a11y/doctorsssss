@@ -1,0 +1,19 @@
+                      )}
+                      {plan.verificationType === 'none' && (
+                        <span className="text-xs md:text-sm font-bold text-slate-500">
+                          {language === 'ar' ? 'بدون توثيق' : 'No Verification'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SubscriptionPlansNew;
