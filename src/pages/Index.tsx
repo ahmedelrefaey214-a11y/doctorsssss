@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getDoctorById, getPlatformSettings } from '@/services/firebaseService';
 import { getFeaturedDoctors } from '@/services/featuredDoctorsService';
+import { getFeaturedArticles } from '@/services/articleService';
 import DoctorCard from '@/components/DoctorCard';
+import ArticleCard from '@/components/ArticleCard';
 import Layout from '@/components/Layout';
 import AdvancedSearchBar from '@/components/AdvancedSearchBar';
-import { UserCheck, Calendar, ShieldCheck, Star, Award, HeartHandshake } from 'lucide-react';
+import { UserCheck, Calendar, ShieldCheck, Star, Award, HeartHandshake, BookOpen, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -13,6 +15,7 @@ const Index = () => {
   const { t, language } = useLanguage();
 
   const [featuredDoctors, setFeaturedDoctors] = useState<any[]>([]);
+  const [featuredArticles, setFeaturedArticles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [heroImages, setHeroImages] = useState<(string | { url: string; link: string })[]>([
     'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1920&q=80', // Medical hero
@@ -25,11 +28,15 @@ const Index = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [featuredList, settings] = await Promise.all([
+        const [featuredList, settings, articles] = await Promise.all([
           getFeaturedDoctors(),
           getPlatformSettings().catch(err => {
             console.warn('Could not fetch platform settings:', err);
             return null; // Return null if settings fetch fails
+          }),
+          getFeaturedArticles(4).catch(err => {
+            console.warn('Could not fetch featured articles:', err);
+            return [];
           }),
         ]);
 
@@ -41,6 +48,7 @@ const Index = () => {
 
         // Filter out null values and maintain order
         setFeaturedDoctors(doctorsData.filter(doc => doc !== null));
+        setFeaturedArticles(articles);
 
         if (settings?.heroImages && settings.heroImages.length > 0) {
           setHeroImages(settings.heroImages);
@@ -258,6 +266,77 @@ const Index = () => {
           </motion.div>
         </div>
       </section>
+
+      {/* Featured Articles Section */}
+      {featuredArticles.length > 0 && (
+        <section className="py-16 md:py-24 bg-gradient-to-br from-white via-purple-50/30 to-blue-50/30 relative overflow-hidden">
+          {/* Decorative background elements */}
+          <div className="absolute top-0 left-0 w-full h-full opacity-30">
+            <div className="absolute top-20 left-10 w-72 h-72 bg-purple-300/20 rounded-full blur-3xl"></div>
+            <div className="absolute bottom-20 right-10 w-96 h-96 bg-blue-300/20 rounded-full blur-3xl"></div>
+          </div>
+
+          <div className="container mx-auto px-3 md:px-4 relative z-10">
+            <div className="text-center max-w-3xl mx-auto mb-12 md:mb-16">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                className="space-y-4"
+              >
+                <div className="flex items-center justify-center gap-3 mb-4">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg">
+                    <BookOpen size={24} className="text-white" />
+                  </div>
+                  <h2 className="text-3xl md:text-5xl font-black bg-gradient-to-r from-slate-900 via-blue-900 to-purple-900 bg-clip-text text-transparent tracking-tight">
+                    {language === 'ar' ? 'أهم المقالات الطبية' : 'Featured Medical Articles'}
+                  </h2>
+                </div>
+                <p className="text-slate-600 text-base md:text-lg leading-relaxed font-medium">
+                  {language === 'ar' ? 'اكتشف أحدث المقالات الطبية والنصائح الصحية من خبرائنا' : 'Discover the latest medical articles and health tips from our experts'}
+                </p>
+              </motion.div>
+            </div>
+
+            {/* Articles Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {featuredArticles.map((article, index) => (
+                <motion.div
+                  key={article.id}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                  className="group"
+                >
+                  <div className="relative">
+                    <div className="absolute -inset-0.5 bg-gradient-to-r from-amber-400 to-orange-500 rounded-2xl blur opacity-0 group-hover:opacity-30 transition duration-500"></div>
+                    <div className="relative">
+                      <ArticleCard article={article} />
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* View All Articles Button */}
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="text-center mt-12 md:mt-16"
+            >
+              <Link 
+                to="/articles" 
+                className="inline-flex items-center justify-center gap-2 px-8 md:px-10 py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white text-base md:text-lg font-bold hover:shadow-2xl hover:shadow-orange-500/50 transition-all active:scale-95 hover:-translate-y-1"
+              >
+                {language === 'ar' ? 'عرض جميع المقالات' : 'View All Articles'}
+                <ArrowRight size={20} className={language === 'ar' ? 'rotate-180' : ''} />
+              </Link>
+            </motion.div>
+          </div>
+        </section>
+      )}
 
       {/* Value Propositions / How it works - Enhanced Modern Design */}
       <section className="py-20 md:py-32 bg-gradient-to-br from-slate-50 via-white to-blue-50 overflow-hidden relative">

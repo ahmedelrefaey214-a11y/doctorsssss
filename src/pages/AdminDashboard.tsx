@@ -147,8 +147,15 @@ const AdminDashboard = () => {
         alert(t('adminDash.fillBasicFields'));
         return;
       }
+      
+      // Find the selected specialization to get both names
+      const selectedSpec = specializations.find(s => s.nameAr === newDoctor.specialization || s.key === newDoctor.specialization);
+      
       await addDoctor({
         ...newDoctor,
+        specialization: newDoctor.specialization,
+        specializationNameAr: selectedSpec?.nameAr || newDoctor.specialization,
+        specializationNameEn: selectedSpec?.nameEn || newDoctor.specialization,
         promotionBadge: newDoctor.promotionBadge === 'none' ? null : newDoctor.promotionBadge,
         governorate: newDoctor.governorate,
         workingHours: {},
@@ -284,10 +291,15 @@ const AdminDashboard = () => {
     try {
       if (!editingDoctor) return;
 
+      // Find the selected specialization to get both names
+      const selectedSpec = specializations.find(s => s.nameAr === editingDoctor.specialization || s.key === editingDoctor.specialization);
+
       await updateDoctorInfo(editingDoctor.id, {
         nameAr: editingDoctor.nameAr,
         name: editingDoctor.name,
         specialization: editingDoctor.specialization,
+        specializationNameAr: selectedSpec?.nameAr || editingDoctor.specialization,
+        specializationNameEn: selectedSpec?.nameEn || editingDoctor.specialization,
         bio: editingDoctor.bio,
         clinicAddress: editingDoctor.clinicAddress,
         phone: editingDoctor.phone,

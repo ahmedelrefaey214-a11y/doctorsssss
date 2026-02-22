@@ -537,6 +537,8 @@ export const addDoctor = async (doctorData: any) => {
             displayName: doctorData.name,
             nameAr: doctorData.nameAr || doctorData.name,
             specialization: doctorData.specialization,
+            specializationNameAr: doctorData.specializationNameAr || doctorData.specialization,
+            specializationNameEn: doctorData.specializationNameEn || doctorData.specialization,
             clinicAddress: doctorData.clinicAddress,
             consultationPrice: Number(doctorData.price) || Number(doctorData.consultationPrice) || 0,
             experience: Number(doctorData.experience) || 0,

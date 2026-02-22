@@ -29,9 +29,10 @@ const DoctorProfile = () => {
   const [bookingNumber, setBookingNumber] = useState('');
   
   // New: Calendar view states
-  const [startDayIndex, setStartDayIndex] = useState(0);
+  const [currentPage, setCurrentPage] = useState(0);
   const [allBookedSlots, setAllBookedSlots] = useState<Record<string, string[]>>({});
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  const DAYS_PER_PAGE = 3;
 
   // Booking form fields
   const [patientName, setPatientName] = useState('');
@@ -385,7 +386,7 @@ const DoctorProfile = () => {
                     <span className="inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-full bg-blue-500 text-white text-sm md:text-base flex-shrink-0">✓</span>
                   )}
                   {doctor.promotionBadge === 'gold' && (
-                    <span className="text-2xl md:text-3xl flex-shrink-0">⭐</span>
+                    <span className="inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 text-white text-sm md:text-base flex-shrink-0 shadow-lg">✓</span>
                   )}
                 </h1>
               </div>
@@ -476,6 +477,83 @@ const DoctorProfile = () => {
                   </p>
                 </div>
               )}
+
+              {/* Working Schedule Section */}
+              {(doctor.workingHours || doctor.schedule) && (
+                <div className="mt-6 pt-6 border-t border-border">
+                  <h3 className="font-semibold text-foreground mb-4 flex items-center gap-2">
+                    <Calendar size={18} className="text-primary" />
+                    {language === 'ar' ? 'مواعيد العمل' : 'Working Schedule'}
+                  </h3>
+                  
+                  {(() => {
+                    const schedule = doctor.schedule || doctor.workingHours;
+                    const workingDays = schedule?.workingDays || [];
+                    const startTime = schedule?.startTime || '09:00';
+                    const endTime = schedule?.endTime || '17:00';
+                    const duration = schedule?.appointmentDuration || doctor.appointmentDuration || 30;
+                    
+                    const allDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+                    const daysAr = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+                    
+                    // Get first 3 working days
+                    const displayDays = allDays
+                      .map((day, index) => ({
+                        name: day,
+                        nameAr: daysAr[index],
+                        isOpen: workingDays.includes(day)
+                      }))
+                      .filter(day => day.isOpen)
+                      .slice(0, 3);
+
+                    return (
+                      <div className="space-y-4">
+                        {/* Days Grid */}
+                        <div className="grid grid-cols-3 gap-3">
+                          {displayDays.map((day, index) => (
+                            <div
+                              key={index}
+                              className="text-center p-3 rounded-xl bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200"
+                            >
+                              <div className="font-bold text-sm text-slate-800">
+                                {language === 'ar' ? day.nameAr : day.name}
+                              </div>
+                              <div className="flex items-center justify-center gap-1 mt-1">
+                                <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                                <span className="text-xs text-green-600 font-semibold">
+                                  {language === 'ar' ? 'متاح' : 'Open'}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Working Hours Info */}
+                        <div className="space-y-2 bg-slate-50 rounded-xl p-4">
+                          <div className="flex items-center gap-2 text-sm">
+                            <Clock size={16} className="text-blue-600" />
+                            <span className="font-semibold text-slate-700">
+                              {language === 'ar' ? 'ساعات العمل:' : 'Working Hours:'}
+                            </span>
+                            <span className="text-slate-600 font-medium">
+                              {startTime} - {endTime}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm">
+                            <Clock size={16} className="text-blue-600" />
+                            <span className="font-semibold text-slate-700">
+                              {language === 'ar' ? 'مدة الموعد:' : 'Session Duration:'}
+                            </span>
+                            <span className="text-slate-600 font-medium">
+                              {duration} {language === 'ar' ? 'دقيقة' : 'minutes'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </section>
           </div>
 
@@ -544,112 +622,153 @@ const DoctorProfile = () => {
               {!bookingConfirmed && (
                 <>
                   <div className="mb-6">
-                    <h4 className="text-lg font-bold text-center mb-4">
+                    <h4 className="text-lg md:text-xl font-bold text-center mb-6">
                       {language === 'ar' ? 'اختـــار ميعاد الحجز' : 'Choose Appointment Time'}
                     </h4>
                     
-                    {/* Days Grid - Horizontal Scroll */}
-                    <div className="overflow-x-auto pb-4 -mx-4 px-4">
-                      <div className="flex gap-3 min-w-max md:min-w-0 md:grid md:grid-cols-3">
-                        {generateDays().map((day, index) => {
-                          const visibleSlots = expandedDay === day.date ? day.slots : day.slots.slice(0, 5);
-                          const hasMore = day.slots.length > 5;
-                          const bookedSlotsForDay = allBookedSlots[day.date] || [];
+                    {/* Days Grid with Navigation Arrows */}
+                    <div className="relative max-w-6xl mx-auto">
+                      {/* Previous Button */}
+                      <button
+                        onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+                        disabled={currentPage === 0}
+                        className={`absolute ${language === 'ar' ? 'right-0 md:-right-16' : 'left-0 md:-left-16'} top-1/2 -translate-y-1/2 z-10 w-12 h-12 md:w-14 md:h-14 rounded-full bg-white shadow-xl border-2 border-blue-500 flex items-center justify-center transition-all ${
+                          currentPage === 0 
+                            ? 'opacity-30 cursor-not-allowed' 
+                            : 'hover:bg-blue-50 hover:scale-110'
+                        }`}
+                      >
+                        <span className="text-blue-600 text-2xl font-bold">{language === 'ar' ? '→' : '←'}</span>
+                      </button>
 
-                          return (
-                            <div key={day.date} className="border border-slate-200 rounded-xl overflow-hidden bg-white min-w-[280px] md:min-w-0">
-                              {/* Day Header */}
-                              <div className="bg-blue-600 text-white p-3 text-center">
-                                <div className="font-bold text-sm">
-                                  {language === 'ar' ? day.dayNameAr : day.dayNameEn}
-                                </div>
-                                <div className="text-xs opacity-90">
-                                  {day.dayNumber}/{day.month}
-                                </div>
-                              </div>
+                      {/* Next Button */}
+                      <button
+                        onClick={() => {
+                          const allDays = generateDays();
+                          const maxPage = Math.ceil(allDays.length / DAYS_PER_PAGE) - 1;
+                          setCurrentPage(prev => Math.min(maxPage, prev + 1));
+                        }}
+                        disabled={currentPage >= Math.ceil(generateDays().length / DAYS_PER_PAGE) - 1}
+                        className={`absolute ${language === 'ar' ? 'left-0 md:-left-16' : 'right-0 md:-right-16'} top-1/2 -translate-y-1/2 z-10 w-12 h-12 md:w-14 md:h-14 rounded-full bg-white shadow-xl border-2 border-blue-500 flex items-center justify-center transition-all ${
+                          currentPage >= Math.ceil(generateDays().length / DAYS_PER_PAGE) - 1
+                            ? 'opacity-30 cursor-not-allowed' 
+                            : 'hover:bg-blue-50 hover:scale-110'
+                        }`}
+                      >
+                        <span className="text-blue-600 text-2xl font-bold">{language === 'ar' ? '←' : '→'}</span>
+                      </button>
 
-                              {/* Time Slots */}
-                              <div className="p-3 space-y-2 max-h-64 overflow-y-auto">
-                                {day.slots.length === 0 ? (
-                                  <div className="text-center py-4 text-xs text-slate-400">
-                                    {language === 'ar' ? 'لا توجد مواعيد' : 'No slots'}
+                      {/* Days Container */}
+                      <div className="px-2 md:px-0">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+                          {generateDays()
+                            .slice(currentPage * DAYS_PER_PAGE, (currentPage + 1) * DAYS_PER_PAGE)
+                            .map((day, index) => {
+                              const visibleSlots = expandedDay === day.date ? day.slots : day.slots.slice(0, 5);
+                              const hasMore = day.slots.length > 5;
+                              const bookedSlotsForDay = allBookedSlots[day.date] || [];
+
+                              return (
+                                <motion.div
+                                  key={day.date}
+                                  initial={{ opacity: 0, y: 20 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ delay: index * 0.1 }}
+                                  className="border-2 border-slate-200 rounded-2xl overflow-hidden bg-white shadow-lg hover:shadow-xl transition-shadow"
+                                >
+                                  {/* Day Header */}
+                                  <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-4 md:p-5 text-center">
+                                    <div className="font-bold text-base md:text-lg">
+                                      {language === 'ar' ? day.dayNameAr : day.dayNameEn}
+                                    </div>
+                                    <div className="text-sm md:text-base opacity-90 mt-1">
+                                      {day.dayNumber}/{day.month}
+                                    </div>
                                   </div>
-                                ) : (
-                                  <>
-                                    {visibleSlots.map(slot => {
-                                      const isBooked = bookedSlotsForDay.includes(slot);
-                                      const isSelected = selectedSlot === slot && selectedDate === day.date;
-                                      
-                                      return (
-                                        <button
-                                          key={slot}
-                                          disabled={isBooked}
-                                          onClick={() => {
-                                            setSelectedSlot(slot);
-                                            setSelectedDate(day.date);
-                                          }}
-                                          className={`w-full py-2 px-3 rounded-lg text-sm font-medium transition-all ${
-                                            isBooked
-                                              ? 'bg-slate-100 text-slate-400 cursor-not-allowed line-through'
-                                              : isSelected
-                                                ? 'bg-blue-600 text-white shadow-md'
-                                                : 'bg-slate-50 hover:bg-blue-50 hover:text-blue-600'
-                                          }`}
-                                        >
-                                          {slot}
-                                        </button>
-                                      );
-                                    })}
-                                    
-                                    {/* Show More Button */}
-                                    {hasMore && expandedDay !== day.date && (
-                                      <button
-                                        onClick={() => setExpandedDay(day.date)}
-                                        className="w-full py-2 text-xs text-blue-600 hover:text-blue-700 font-semibold"
-                                      >
-                                        {language === 'ar' ? 'المزيد...' : 'More...'}
-                                      </button>
-                                    )}
-                                    {expandedDay === day.date && (
-                                      <button
-                                        onClick={() => setExpandedDay(null)}
-                                        className="w-full py-2 text-xs text-slate-500 hover:text-slate-700 font-semibold"
-                                      >
-                                        {language === 'ar' ? 'أقل' : 'Less'}
-                                      </button>
-                                    )}
-                                  </>
-                                )}
-                              </div>
 
-                              {/* Book Button */}
-                              {day.slots.length > 0 && (
-                                <div className="p-3 pt-0">
-                                  <button
-                                    onClick={() => {
-                                      if (!selectedSlot || selectedDate !== day.date) {
-                                        alert(t('errors.pleaseSelectSlot'));
-                                        return;
-                                      }
-                                      setShowBookingForm(true);
-                                      // Scroll to booking form after a short delay to ensure it's rendered
-                                      setTimeout(() => {
-                                        const formElement = document.getElementById('booking-form');
-                                        if (formElement) {
-                                          formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                        }
-                                      }, 100);
-                                    }}
-                                    disabled={selectedDate !== day.date || !selectedSlot}
-                                    className="w-full py-2.5 rounded-lg bg-red-600 text-white font-bold text-sm hover:bg-red-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                  >
-                                    {language === 'ar' ? 'احجز' : 'Book'}
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
+                                  {/* Time Slots */}
+                                  <div className="p-4 md:p-5 space-y-2.5 max-h-80 overflow-y-auto">
+                                    {day.slots.length === 0 ? (
+                                      <div className="text-center py-8 text-sm text-slate-400">
+                                        {language === 'ar' ? 'لا توجد مواعيد' : 'No slots'}
+                                      </div>
+                                    ) : (
+                                      <>
+                                        {visibleSlots.map(slot => {
+                                          const isBooked = bookedSlotsForDay.includes(slot);
+                                          const isSelected = selectedSlot === slot && selectedDate === day.date;
+                                          
+                                          return (
+                                            <button
+                                              key={slot}
+                                              disabled={isBooked}
+                                              onClick={() => {
+                                                setSelectedSlot(slot);
+                                                setSelectedDate(day.date);
+                                              }}
+                                              className={`w-full py-3 md:py-3.5 px-4 rounded-xl text-base md:text-lg font-semibold transition-all ${
+                                                isBooked
+                                                  ? 'bg-slate-100 text-slate-400 cursor-not-allowed line-through'
+                                                  : isSelected
+                                                    ? 'bg-blue-600 text-white shadow-lg scale-105'
+                                                    : 'bg-slate-50 hover:bg-blue-50 hover:text-blue-600 hover:shadow-md'
+                                              }`}
+                                            >
+                                              {slot}
+                                            </button>
+                                          );
+                                        })}
+                                        
+                                        {/* Show More Button */}
+                                        {hasMore && expandedDay !== day.date && (
+                                          <button
+                                            onClick={() => setExpandedDay(day.date)}
+                                            className="w-full py-2.5 text-sm md:text-base text-blue-600 hover:text-blue-700 font-bold hover:bg-blue-50 rounded-lg transition-colors"
+                                          >
+                                            {language === 'ar' ? 'المزيد...' : 'More...'}
+                                          </button>
+                                        )}
+                                        {expandedDay === day.date && (
+                                          <button
+                                            onClick={() => setExpandedDay(null)}
+                                            className="w-full py-2.5 text-sm md:text-base text-slate-500 hover:text-slate-700 font-bold hover:bg-slate-50 rounded-lg transition-colors"
+                                          >
+                                            {language === 'ar' ? 'أقل' : 'Less'}
+                                          </button>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+
+                                  {/* Book Button */}
+                                  {day.slots.length > 0 && (
+                                    <div className="p-4 md:p-5 pt-0">
+                                      <button
+                                        onClick={() => {
+                                          if (!selectedSlot || selectedDate !== day.date) {
+                                            alert(t('errors.pleaseSelectSlot'));
+                                            return;
+                                          }
+                                          setShowBookingForm(true);
+                                          // Scroll to booking form after a short delay to ensure it's rendered
+                                          setTimeout(() => {
+                                            const formElement = document.getElementById('booking-form');
+                                            if (formElement) {
+                                              formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                            }
+                                          }, 100);
+                                        }}
+                                        disabled={selectedDate !== day.date || !selectedSlot}
+                                        className="w-full py-3.5 md:py-4 rounded-xl bg-gradient-to-r from-red-600 to-red-700 text-white font-bold text-base md:text-lg hover:from-red-700 hover:to-red-800 transition-all shadow-lg hover:shadow-xl disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:from-red-600 disabled:hover:to-red-700"
+                                      >
+                                        {language === 'ar' ? 'احجز' : 'Book'}
+                                      </button>
+                                    </div>
+                                  )}
+                                </motion.div>
+                              );
+                            })}
+                        </div>
                       </div>
                     </div>
                   </div>

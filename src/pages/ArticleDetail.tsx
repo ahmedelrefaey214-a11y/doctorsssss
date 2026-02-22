@@ -6,10 +6,12 @@ import ArticleCard from '@/components/ArticleCard';
 import ShareButtons from '@/components/ShareButtons';
 import Layout from '@/components/Layout';
 import BackButton from '@/components/BackButton';
+import AdvancedSearchBar from '@/components/AdvancedSearchBar';
 import { Calendar, Eye, User, Stethoscope, ArrowRight } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
+import { getPlatformSettings } from '@/services/firebaseService';
 
 const ArticleDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -17,12 +19,38 @@ const ArticleDetail = () => {
   const [article, setArticle] = useState<Article | null>(null);
   const [similarArticles, setSimilarArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentHeroIndex, setCurrentHeroIndex] = useState(0);
+  const [heroImages, setHeroImages] = useState<(string | { url: string; link: string })[]>([
+    'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1920&q=80',
+    'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=1920&q=80',
+  ]);
 
   useEffect(() => {
     if (id) {
       fetchArticle();
+      fetchHeroImages();
     }
   }, [id]);
+
+  useEffect(() => {
+    if (heroImages.length > 1) {
+      const timer = setInterval(() => {
+        setCurrentHeroIndex((prev) => (prev + 1) % heroImages.length);
+      }, 5000);
+      return () => clearInterval(timer);
+    }
+  }, [heroImages]);
+
+  const fetchHeroImages = async () => {
+    try {
+      const settings = await getPlatformSettings();
+      if (settings?.heroImages && settings.heroImages.length > 0) {
+        setHeroImages(settings.heroImages);
+      }
+    } catch (error) {
+      console.error('Error fetching hero images:', error);
+    }
+  };
 
   const fetchArticle = async () => {
     try {
@@ -92,94 +120,197 @@ const ArticleDetail = () => {
   return (
     <Layout>
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/20 to-purple-50/20">
-        {/* Hero Section - Image Only */}
-        <div className="relative h-[400px] md:h-[500px] overflow-hidden">
-          {/* Lighter overlay to show image better */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent z-10" />
-          
-          <img
-            src={article.coverImage}
-            alt={title}
-            className="w-full h-full object-cover"
-          />
-          
-          <div className="absolute inset-0 z-20 flex items-start">
-            <div className="container mx-auto px-4 pt-8">
-              <BackButton variant="light" />
+        {/* Hero Images Carousel Section */}
+        <section className="relative h-[400px] md:h-[500px] overflow-hidden">
+          {/* Background Images Slider */}
+          <div className="absolute inset-0 z-0">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={currentHeroIndex}
+                initial={{ opacity: 0, scale: 1.1 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 1.5, ease: "easeOut" }}
+                className="absolute inset-0 w-full h-full"
+              >
+                {(() => {
+                  const hero = heroImages[currentHeroIndex];
+                  const url = typeof hero === 'string' ? hero : hero.url;
+                  const targetLink = typeof hero === 'string' ? null : hero.link;
+
+                  const content = (
+                    <div
+                      className="w-full h-full bg-cover bg-center"
+                      style={{
+                        backgroundImage: `url(${url})`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center center'
+                      }}
+                    >
+                      {/* Enhanced gradient overlay */}
+                      <div className="absolute inset-0 bg-gradient-to-b from-white/95 via-white/75 to-white/90 md:bg-gradient-to-r md:from-white/95 md:via-white/80 md:to-transparent rtl:md:bg-gradient-to-l" />
+                      
+                      {/* Decorative circles */}
+                      <div className="absolute top-20 right-20 w-64 h-64 bg-blue-400/10 rounded-full blur-3xl"></div>
+                      <div className="absolute bottom-20 left-20 w-96 h-96 bg-purple-400/10 rounded-full blur-3xl"></div>
+                    </div>
+                  );
+
+                  if (targetLink) {
+                    return targetLink.startsWith('http') ? (
+                      <a href={targetLink} target="_blank" rel="noopener noreferrer" className="block w-full h-full cursor-pointer">
+                        {content}
+                      </a>
+                    ) : (
+                      <Link to={targetLink} className="block w-full h-full cursor-pointer">
+                        {content}
+                      </Link>
+                    );
+                  }
+
+                  return content;
+                })()}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Back Button */}
+          <div className="absolute top-8 left-4 z-20">
+            <BackButton variant="light" />
+          </div>
+
+          {/* Search Bar Section */}
+          <div className="container mx-auto px-4 relative z-10 h-full flex items-center">
+            <div className="w-full max-w-3xl mx-auto md:mx-0">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.2 }}
+                className="space-y-6"
+              >
+                {/* Title */}
+                <h1 className="text-3xl sm:text-4xl md:text-5xl font-black bg-gradient-to-r from-slate-900 via-blue-900 to-purple-900 bg-clip-text text-transparent leading-tight tracking-tight text-center md:text-start">
+                  {t('articles.title')}
+                </h1>
+
+                {/* Advanced Search Bar */}
+                <div className="relative">
+                  <div className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-purple-600 rounded-3xl blur opacity-20"></div>
+                  <div className="relative">
+                    <AdvancedSearchBar />
+                  </div>
+                </div>
+              </motion.div>
             </div>
           </div>
-        </div>
+
+          {/* Slider Indicators */}
+          {heroImages.length > 1 && (
+            <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex gap-2">
+              {heroImages.map((_, index) => (
+                <button
+                  key={index}
+                  onClick={() => setCurrentHeroIndex(index)}
+                  className={`h-2 rounded-full transition-all ${
+                    index === currentHeroIndex 
+                      ? 'w-8 bg-blue-600' 
+                      : 'w-2 bg-slate-300 hover:bg-slate-400'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Content Section */}
-        <div className="container mx-auto px-4 -mt-20 relative z-30">
+        <div className="container mx-auto px-4 py-12 md:py-16">
           <div className="max-w-4xl mx-auto">
-            {/* Article Header Card - Below Image */}
+            {/* Article Title */}
             <motion.div
-              initial={{ opacity: 0, y: 40 }}
+              initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-white rounded-3xl shadow-2xl border-2 border-slate-100 p-8 md:p-10 mb-8"
+              transition={{ delay: 0.2 }}
+              className="mb-8"
             >
               {/* Specialization Badge */}
               {specializationName && (
-                <motion.div 
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.2 }}
-                  className="mb-4"
-                >
+                <div className="mb-4">
                   <span className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-full text-sm font-bold border-2 border-blue-100">
                     <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
                     {specializationName}
                   </span>
-                </motion.div>
+                </div>
               )}
 
-              {/* Title */}
-              <motion.h1 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-                className="text-3xl md:text-5xl font-black text-slate-900 mb-6 leading-tight"
-              >
+              <h2 className="text-3xl md:text-5xl font-black text-slate-900 mb-6 leading-tight">
                 {title}
-              </motion.h1>
-
-              {/* Meta Info */}
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 }}
-                className="flex flex-wrap items-center gap-4 md:gap-6"
-              >
-                {doctorName && (
-                  <div className="flex items-center gap-2.5 px-4 py-2 bg-slate-50 rounded-xl border border-slate-200">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
-                      <User size={16} className="text-white" />
-                    </div>
-                    <span className="font-bold text-slate-700 text-sm">{doctorName}</span>
-                  </div>
-                )}
-                {article.doctorSpecialization && (
-                  <div className="flex items-center gap-2.5 px-4 py-2 bg-slate-50 rounded-xl border border-slate-200">
-                    <Stethoscope size={18} className="text-blue-600" />
-                    <span className="text-slate-600 text-sm font-medium">{article.doctorSpecialization}</span>
-                  </div>
-                )}
-                <div className="flex items-center gap-2.5 px-4 py-2 bg-slate-50 rounded-xl border border-slate-200">
-                  <Calendar size={18} className="text-blue-600" />
-                  <span className="text-slate-600 text-sm font-medium">{formattedDate}</span>
-                </div>
-                <div className="flex items-center gap-2.5 px-4 py-2 bg-slate-50 rounded-xl border border-slate-200">
-                  <Eye size={18} className="text-blue-600" />
-                  <span className="text-slate-600 text-sm font-medium">{article.views || 0} {t('articles.views')}</span>
-                </div>
-              </motion.div>
+              </h2>
             </motion.div>
-            {/* Article Content with Modern Card */}
+
+            {/* Article Image */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="mb-8 rounded-3xl overflow-hidden shadow-2xl border-2 border-slate-100"
+            >
+              <img
+                src={article.coverImage}
+                alt={title}
+                className="w-full h-[300px] md:h-[500px] object-cover"
+              />
+            </motion.div>
+
+            {/* Share Buttons & Author Info */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="mb-8 p-6 md:p-8 bg-white rounded-3xl shadow-xl border-2 border-slate-100"
+            >
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+                {/* Author & Meta Info */}
+                <div className="flex flex-wrap items-center gap-4">
+                  {doctorName && (
+                    <div className="flex items-center gap-2.5 px-4 py-2 bg-slate-50 rounded-xl border border-slate-200">
+                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                        <User size={16} className="text-white" />
+                      </div>
+                      <span className="font-bold text-slate-700 text-sm">{doctorName}</span>
+                    </div>
+                  )}
+                  {article.doctorSpecialization && (
+                    <div className="flex items-center gap-2.5 px-4 py-2 bg-slate-50 rounded-xl border border-slate-200">
+                      <Stethoscope size={18} className="text-blue-600" />
+                      <span className="text-slate-600 text-sm font-medium">{article.doctorSpecialization}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2.5 px-4 py-2 bg-slate-50 rounded-xl border border-slate-200">
+                    <Calendar size={18} className="text-blue-600" />
+                    <span className="text-slate-600 text-sm font-medium">{formattedDate}</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 px-4 py-2 bg-slate-50 rounded-xl border border-slate-200">
+                    <Eye size={18} className="text-blue-600" />
+                    <span className="text-slate-600 text-sm font-medium">{article.views || 0} {t('articles.views')}</span>
+                  </div>
+                </div>
+
+                {/* Share Buttons */}
+                <div className="flex-shrink-0">
+                  <ShareButtons
+                    url={currentUrl}
+                    title={title}
+                    description={excerpt}
+                  />
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Article Content */}
             <motion.article
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
+              transition={{ delay: 0.5 }}
               className="prose prose-lg max-w-none bg-white rounded-3xl shadow-2xl border-2 border-slate-100 p-8 md:p-12 mb-8"
             >
               <div 
@@ -193,7 +324,7 @@ const ArticleDetail = () => {
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
+                transition={{ delay: 0.6 }}
                 className="mb-8 p-6 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-pink-500/10 rounded-2xl border-2 border-blue-200/50 backdrop-blur-sm"
               >
                 <div className="flex items-center gap-3 flex-wrap">
@@ -206,26 +337,12 @@ const ArticleDetail = () => {
               </motion.div>
             )}
 
-            {/* Share Buttons - Modern Design */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="mb-12 p-8 bg-gradient-to-br from-white to-slate-50 rounded-3xl shadow-xl border-2 border-slate-200"
-            >
-              <ShareButtons
-                url={currentUrl}
-                title={title}
-                description={excerpt}
-              />
-            </motion.div>
-
             {/* Similar Articles with Modern Design */}
             {similarArticles.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 }}
+                transition={{ delay: 0.7 }}
                 className="mt-16"
               >
                 <div className="flex items-center gap-3 mb-8">
@@ -242,7 +359,7 @@ const ArticleDetail = () => {
                       key={similarArticle.id}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.6 + index * 0.1 }}
+                      transition={{ delay: 0.8 + index * 0.1 }}
                     >
                       <ArticleCard article={similarArticle} />
                     </motion.div>

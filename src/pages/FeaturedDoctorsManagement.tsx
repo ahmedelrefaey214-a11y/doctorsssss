@@ -221,7 +221,7 @@ const FeaturedDoctorsManagement = () => {
                         <span className="inline-flex items-center justify-center w-4 h-4 md:w-5 md:h-5 rounded-full bg-blue-500 text-white text-[10px] md:text-xs flex-shrink-0 shadow-lg">✓</span>
                       )}
                       {doctor.promotionBadge === 'gold' && (
-                        <span className="text-sm md:text-lg flex-shrink-0">⭐</span>
+                        <span className="inline-flex items-center justify-center w-5 h-5 md:w-6 md:h-6 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 text-white text-xs md:text-sm flex-shrink-0 shadow-lg">✓</span>
                       )}
                     </h4>
                     <p className="text-xs md:text-sm text-slate-500 font-medium truncate mb-1 md:mb-2">
